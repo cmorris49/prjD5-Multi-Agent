@@ -1,14 +1,32 @@
 // Runs the multi-agent response and voting workflow through its collaboration phases.
+import { AgentDebugLog } from "./AgentDebugLog.js";
+import { ProviderError } from "./providers/baseProvider.js";
+
 export class CollaborationOrchestrator {
-    constructor(providerService, agentCatalog, consensusService) {
+    constructor(
+        providerService,
+        agentCatalog,
+        consensusService,
+        debugLog = new AgentDebugLog()
+    ) {
         this.providerService = providerService;
         this.agentCatalog = agentCatalog;
         this.consensusService = consensusService;
+        this.debugLog = debugLog;
     }
 
     async run(prompt, { includeHistory = false } = {}) {
         const catalog = this.agentCatalog.getAll();
-        const initialResults = await this.providerService.askAll(prompt);
+        const runId = this.debugLog.startRun();
+        const initialResults = await this.providerService.askAll(
+            prompt,
+            (key, status, error) => {
+                const agent = catalog.find(item => item.resultKey === key);
+                if (agent) {
+                    this.debugLog.record(runId, agent, "initial", status, error);
+                }
+            }
+        );
         const agents = catalog.map(agent => {
             const result = initialResults[agent.resultKey];
 
@@ -46,6 +64,9 @@ export class CollaborationOrchestrator {
         });
 
         if (successfulInitialAgents.length < 3) {
+            this.#skipPhases(
+                runId, catalog, ["analysis", "discussion", "vote", "runoff"]
+            );
             return this.#result({
                 agents,
                 candidates,
@@ -65,7 +86,9 @@ export class CollaborationOrchestrator {
         const analyses = await this.#runPhase(
             initialAgents,
             "analysis",
-            analysisContext
+            analysisContext,
+            runId,
+            catalog
         );
         history.specializedAnalyses = analyses.map(item => ({
             id: item.agent.id,
@@ -73,6 +96,7 @@ export class CollaborationOrchestrator {
         }));
 
         if (analyses.length < 3) {
+            this.#skipPhases(runId, catalog, ["discussion", "vote", "runoff"]);
             return this.#result({
                 agents,
                 candidates,
@@ -93,7 +117,9 @@ export class CollaborationOrchestrator {
         const discussions = await this.#runPhase(
             analyses.map(item => item.agent),
             "discussion",
-            discussionContext
+            discussionContext,
+            runId,
+            catalog
         );
         history.discussion = discussions.map(item => ({
             id: item.agent.id,
@@ -101,6 +127,7 @@ export class CollaborationOrchestrator {
         }));
 
         if (discussions.length < 3) {
+            this.#skipPhases(runId, catalog, ["vote", "runoff"]);
             return this.#result({
                 agents,
                 candidates,
@@ -125,7 +152,10 @@ export class CollaborationOrchestrator {
         const voteResponses = await this.#runPhase(
             discussions.map(item => item.agent),
             "vote",
-            voteContext
+            voteContext,
+            runId,
+            catalog,
+            candidates
         );
         const voteByAgent = new Map(
             voteResponses.map(item => [
@@ -154,6 +184,7 @@ export class CollaborationOrchestrator {
                 consensus.votes
             );
 
+        let runoffFailed = false;
         if (finalists.length > 0) {
             const runoffContext = [
                 voteContext,
@@ -169,7 +200,10 @@ export class CollaborationOrchestrator {
             const runoffResponses = await this.#runPhase(
                 discussions.map(item => item.agent),
                 "runoff",
-                runoffContext
+                runoffContext,
+                runId,
+                catalog,
+                finalists
             );
             const runoffByAgent = new Map(
                 runoffResponses.map(item => [
@@ -180,6 +214,7 @@ export class CollaborationOrchestrator {
             const runoffVotes = discussions.map(item =>
                 runoffByAgent.get(item.agent.id) ?? null
             );
+            runoffFailed = runoffVotes.some(vote => vote === null);
             consensus = {
                 ...this.consensusService.tally(candidates, runoffVotes, {
                     voterCount
@@ -191,6 +226,8 @@ export class CollaborationOrchestrator {
                 id: item.agent.id,
                 candidateId: runoffByAgent.get(item.agent.id) ?? null
             }));
+        } else {
+            this.#skipPhases(runId, catalog, ["runoff"]);
         }
 
         return this.#result({
@@ -204,21 +241,65 @@ export class CollaborationOrchestrator {
                 analyses,
                 discussions,
                 voteResponses
-            ) || votes.some(vote => vote === null)
+            ) || votes.some(vote => vote === null) || runoffFailed
                 ? "partial_failure"
                 : "success"
         });
     }
 
-    async #runPhase(agents, phase, context) {
+    async #runPhase(agents, phase, context, runId, catalog, candidates = null) {
+        const participating = new Set(agents.map(agent => agent.id));
+        for (const agent of catalog) {
+            if (!participating.has(agent.id)) {
+                this.debugLog.record(runId, agent, phase, "skipped");
+            }
+        }
+
         const results = await Promise.allSettled(
-            agents.map(async agent => ({
-                agent,
-                response: await this.providerService.askAgent(
-                    agent,
-                    this.agentCatalog.createPhasePrompt(agent, phase, context)
-                )
-            }))
+            agents.map(async agent => {
+                const prompt = this.agentCatalog.createPhasePrompt(
+                    agent, phase, context
+                );
+                const maxAttempts = candidates ? 2 : 1;
+                for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+                    this.debugLog.record(runId, agent, phase, "started", null, attempt);
+                    let response;
+                    try {
+                        const correction = "\n\nYour previous vote was invalid. " +
+                            "Return only the required JSON object with one valid candidateId.";
+                        response = await this.providerService.askAgent(agent,
+                            attempt === 1 ? prompt : prompt + correction
+                        );
+                    } catch (error) {
+                        const code = error instanceof ProviderError
+                            ? error.code
+                            : "PROVIDER_FAILED";
+                        this.debugLog.record(
+                            runId, agent, phase, "failed", code, attempt
+                        );
+                        if (candidates && code === "PROVIDER_INVALID_RESPONSE" &&
+                            attempt < maxAttempts) {
+                            continue;
+                        }
+                        throw error;
+                    }
+
+                    const validText = typeof response === "string" && response.trim();
+                    const valid = validText && (!candidates ||
+                        this.consensusService.parseVote(response, candidates) !== null);
+                    if (valid) {
+                        this.debugLog.record(runId, agent, phase, "success", null, attempt);
+                        return { agent, response: response.trim() };
+                    }
+
+                    this.debugLog.record(
+                        runId, agent, phase, "failed",
+                        candidates ? "INVALID_VOTE" : "PROVIDER_INVALID_RESPONSE",
+                        attempt
+                    );
+                }
+                throw new Error("Invalid phase response.");
+            })
         );
 
         return results.flatMap((result, index) => {
@@ -232,10 +313,18 @@ export class CollaborationOrchestrator {
             }
 
             console.error(
-                `${agents[index].resultKey} provider failed during ${phase}.`
+                `${agents[index].resultKey} did not complete ${phase}.`
             );
             return [];
         });
+    }
+
+    #skipPhases(runId, agents, phases) {
+        for (const phase of phases) {
+            for (const agent of agents) {
+                this.debugLog.record(runId, agent, phase, "skipped");
+            }
+        }
     }
 
     #formatCandidates(prompt, candidates) {

@@ -74,7 +74,19 @@ export const en = {
         loadingUsers: "Loading users...",
         noUsers: "No registered users were found.",
         unknownRole: "Unknown",
-        unknownDate: "Not available"
+        unknownDate: "Not available",
+        agentDebugHeading: "Agent phase debug log",
+        agentDebugDescription: "Latest 200 events; refreshes every 10 seconds. Logs are cleared when the server restarts and contain no prompts or answers.",
+        refreshAgentDebug: "Refresh log",
+        loadingAgentDebug: "Loading agent log...",
+        noAgentDebug: "No agent activity has been recorded.",
+        debugTime: "Time",
+        debugRun: "Run ID",
+        debugAgent: "Agent",
+        debugPhase: "Phase",
+        debugStatus: "Status",
+        debugAttempt: "Attempt",
+        debugError: "Error code"
     },
 
     roles: {

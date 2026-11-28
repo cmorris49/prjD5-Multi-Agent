@@ -1,6 +1,7 @@
 // Configures the application services and runs the backend HTTP server.
 import http from "node:http";
 import { AuthController } from "./controllers/AuthController.js";
+import { AgentDebugController } from "./controllers/AgentDebugController.js";
 import { CollaborationController } from "./controllers/CollaborationController.js";
 import { Database } from "./database/Database.js";
 import { HttpError } from "./errors/HttpError.js";
@@ -18,6 +19,7 @@ import { PasswordHasher } from "./services/auth/PasswordHasher.js";
 import { AgentCatalog } from "./services/agents.js";
 import { CollaborationService } from "./services/CollaborationService.js";
 import { ProviderService } from "./services/providerService.js";
+import { AgentDebugLog } from "./services/AgentDebugLog.js";
 
 const PORT = Number(process.env.PORT || 3000);
 const MAX_BODY_SIZE = 10000;
@@ -29,12 +31,19 @@ class ApiServer {
         database = new Database(),
         corsPolicy = new CorsPolicy(),
         authController = null,
-        collaborationController = null
+        collaborationController = null,
+        debugLog = new AgentDebugLog()
     } = {}) {
         this.providerService = providerService;
         this.database = database;
         this.corsPolicy = corsPolicy;
+        this.debugLog = debugLog;
         this.authController = authController ?? this.#createAuthController();
+        this.agentDebugController = new AgentDebugController(
+            this.authController.authenticationGuard,
+            this.authController.authorizationService,
+            debugLog
+        );
         this.collaborationController = collaborationController ??
             this.#createCollaborationController();
         this.isStopping = false;
@@ -172,6 +181,10 @@ class ApiServer {
             return this.authController.getUsers(request);
         }
 
+        if (request.method === "GET" && pathname === "/api/admin/agent-debug") {
+            return this.agentDebugController.getLogs(request);
+        }
+
         return null;
     }
 
@@ -217,7 +230,8 @@ class ApiServer {
         const agentCatalog = new AgentCatalog();
         const collaborationService = new CollaborationService(
             this.providerService,
-            agentCatalog
+            agentCatalog,
+            this.debugLog
         );
 
         return new CollaborationController(

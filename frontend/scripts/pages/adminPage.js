@@ -11,6 +11,11 @@ class AdminPage {
         this.statusElement = document.getElementById("usersStatus");
         this.tableContainer = document.getElementById("usersTableContainer");
         this.tableBody = document.getElementById("usersTableBody");
+        this.debugStatus = document.getElementById("agentDebugStatus");
+        this.debugContainer = document.getElementById("agentDebugTableContainer");
+        this.debugBody = document.getElementById("agentDebugTableBody");
+        this.debugRefresh = document.getElementById("refreshAgentDebug");
+        this.loadingDebug = false;
     }
 
     async initialize() {
@@ -28,8 +33,60 @@ class AdminPage {
             this.emailElement.textContent = user.email;
             this.#initializeLogout();
             await this.#loadUsers();
+            this.debugRefresh.addEventListener("click", () => this.#loadDebug());
+            await this.#loadDebug();
+            setInterval(() => this.#loadDebug(), 10000);
         } catch (error) {
             this.#handleError(error);
+        }
+    }
+
+    async #loadDebug() {
+        if (this.loadingDebug) {
+            return;
+        }
+
+        this.loadingDebug = true;
+        this.debugRefresh.disabled = true;
+        try {
+            const entries = await this.services.collaborationClient
+                .getAgentDebugLogs();
+            this.debugBody.replaceChildren();
+            this.debugContainer.hidden = entries.length === 0;
+            this.debugStatus.textContent = entries.length === 0
+                ? this.services.localization.get("admin.noAgentDebug")
+                : "";
+            for (const entry of entries.slice(0, 200)) {
+                const row = document.createElement("tr");
+                const values = [
+                    new Date(entry.timestamp).toLocaleString(en.locale),
+                    entry.runId,
+                    this.services.localization.language.agents[entry.agent]?.role
+                        ?? entry.agent,
+                    entry.phase,
+                    entry.status,
+                    entry.attempt ?? "-",
+                    entry.error ?? "-"
+                ];
+                for (const value of values) {
+                    const cell = document.createElement("td");
+                    cell.textContent = String(value);
+                    row.appendChild(cell);
+                }
+                this.debugBody.appendChild(row);
+            }
+        } catch (error) {
+            this.debugBody.replaceChildren();
+            this.debugContainer.hidden = true;
+            if (error instanceof ApiError && error.status === 401) {
+                this.services.navigation.goToLogin("expired");
+            } else {
+                this.debugStatus.textContent =
+                    this.services.localization.getError(error.code);
+            }
+        } finally {
+            this.loadingDebug = false;
+            this.debugRefresh.disabled = false;
         }
     }
 

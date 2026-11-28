@@ -26,28 +26,20 @@ export class ConsensusService {
         return [...candidates.values()];
     }
 
-    // Models rarely return a bare "C1". They say "C1.", "**C1**",
-    // "Candidate C2" or "I vote for C3". Accept any of those as long as
-    // the response names exactly one valid candidate, or take the last
-    // one named if the model mentions several.
     parseVote(response, candidates) {
         if (typeof response !== "string") {
             return null;
         }
 
-        const validIds = new Set(candidates.map(candidate => candidate.id));
-        const exact = response.trim().toUpperCase();
+        const match = /^\s*\{\s*"candidateId"\s*:\s*"(C[1-9]\d*)"\s*\}\s*$/
+            .exec(response);
 
-        if (validIds.has(exact)) {
-            return exact;
+        if (!match) {
+            return null;
         }
 
-        const mentioned = [...response.matchAll(/\bC\s*-?\s*(\d+)\b/gi)]
-            .map(match => `C${Number(match[1])}`)
-            .filter(id => validIds.has(id));
-
-        return mentioned.length > 0
-            ? mentioned[mentioned.length - 1]
+        return candidates.some(candidate => candidate.id === match[1])
+            ? match[1]
             : null;
     }
 

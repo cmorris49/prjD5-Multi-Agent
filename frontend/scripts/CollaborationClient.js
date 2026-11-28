@@ -10,4 +10,9 @@ export class CollaborationClient {
             body: { prompt, ...options }
         });
     }
+
+    async getAgentDebugLogs() {
+        const data = await this.apiClient.request("/api/admin/agent-debug");
+        return data.entries;
+    }
 }

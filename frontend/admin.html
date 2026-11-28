@@ -36,6 +36,29 @@
                 </table>
             </div>
         </section>
+
+        <section aria-labelledby="agentDebugHeading">
+            <h2 id="agentDebugHeading" data-i18n="admin.agentDebugHeading"></h2>
+            <p data-i18n="admin.agentDebugDescription"></p>
+            <button id="refreshAgentDebug" class="secondary-button" type="button" data-i18n="admin.refreshAgentDebug"></button>
+            <p id="agentDebugStatus" class="form-message" role="status" aria-live="polite"></p>
+            <div id="agentDebugTableContainer" class="table-container" hidden>
+                <table>
+                    <thead>
+                        <tr>
+                            <th scope="col" data-i18n="admin.debugTime"></th>
+                            <th scope="col" data-i18n="admin.debugRun"></th>
+                            <th scope="col" data-i18n="admin.debugAgent"></th>
+                            <th scope="col" data-i18n="admin.debugPhase"></th>
+                            <th scope="col" data-i18n="admin.debugStatus"></th>
+                            <th scope="col" data-i18n="admin.debugAttempt"></th>
+                            <th scope="col" data-i18n="admin.debugError"></th>
+                        </tr>
+                    </thead>
+                    <tbody id="agentDebugTableBody"></tbody>
+                </table>
+            </div>
+        </section>
     </main>
 
     <script type="module" src="./scripts/pages/adminPage.js"></script>

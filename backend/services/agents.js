@@ -66,12 +66,14 @@ const PHASE_INSTRUCTIONS = Object.freeze({
     vote: [
         "Choose the single candidate that best answers the user's question.",
         "Several candidates may say essentially the same thing; pick the clearest and most complete one.",
-        "Return only its exact candidate ID, such as C1. Do not include an explanation."
+        'Return only a JSON object in this format: {"candidateId":"C1"}.',
+        "Use an available candidate ID. Do not include other fields or text."
     ].join(" "),
     runoff: [
         "No candidate won a majority, so this is a runoff between the listed runoff candidates.",
         "Choose the single runoff candidate that best answers the user's question.",
-        "Return only its exact candidate ID, such as C1. Do not include an explanation."
+        'Return only a JSON object in this format: {"candidateId":"C1"}.',
+        "Use a runoff candidate ID. Do not include other fields or text."
     ].join(" ")
 });
 
