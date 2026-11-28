@@ -11,8 +11,4 @@ export class CollaborationClient {
         });
     }
 
-    async getAgentDebugLogs() {
-        const data = await this.apiClient.request("/api/admin/agent-debug");
-        return data.entries;
-    }
 }

@@ -19,26 +19,13 @@ export class ProviderService {
         this.agentCatalog = agentCatalog;
     }
 
-    async askAll(prompt, onStatus = () => {}) {
+    async askAll(prompt) {
         const entries = Object.entries(this.providers);
 
         const responses = await Promise.allSettled(
-            entries.map(async ([name, provider]) => {
-                onStatus(name, "started");
-                try {
-                    const answer = await provider.generate(
-                        this.agentCatalog.createPrompt(name, prompt)
-                    );
-                    onStatus(name, "success");
-                    return answer;
-                } catch (error) {
-                    const code = error instanceof ProviderError
-                        ? error.code
-                        : "PROVIDER_FAILED";
-                    onStatus(name, "failed", code);
-                    throw error;
-                }
-            })
+            entries.map(([name, provider]) => provider.generate(
+                this.agentCatalog.createPrompt(name, prompt)
+            ))
         );
 
         return Object.fromEntries(

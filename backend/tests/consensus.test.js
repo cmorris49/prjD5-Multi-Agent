@@ -1,15 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { AgentDebugController } from "../controllers/AgentDebugController.js";
-import { HttpError } from "../errors/HttpError.js";
-import { AgentDebugLog } from "../services/AgentDebugLog.js";
 import { AgentCatalog } from "../services/agents.js";
-import { CollaborationService } from "../services/CollaborationService.js";
 import { ConsensusService } from "../services/consensus.js";
 import { CollaborationOrchestrator } from "../services/orchestrator.js";
 import { ProviderService } from "../services/providerService.js";
 import { ProviderError } from "../services/providers/baseProvider.js";
-import { AuthorizationService } from "../services/auth/AuthorizationService.js";
 
 test("votes must contain exactly one valid structured candidate", () => {
     const service = new ConsensusService();
@@ -26,9 +21,8 @@ test("votes must contain exactly one valid structured candidate", () => {
     }
 });
 
-test("malformed votes are retried once and logged without prompt content", async () => {
+test("malformed votes are retried once", async () => {
     const catalog = new AgentCatalog();
-    const debug = new AgentDebugLog();
     const voteAttempts = new Map();
     const providers = Object.fromEntries(catalog.getAll().map(agent => [
         agent.resultKey,
@@ -53,8 +47,7 @@ test("malformed votes are retried once and logged without prompt content", async
     const orchestrator = new CollaborationOrchestrator(
         new ProviderService(providers, catalog),
         catalog,
-        new ConsensusService(),
-        debug
+        new ConsensusService()
     );
 
     const result = await orchestrator.run("private prompt", { includeHistory: true });
@@ -63,21 +56,11 @@ test("malformed votes are retried once and logged without prompt content", async
     assert.equal(result.votes.C1, 5);
     assert.equal(voteAttempts.get("skeptic"), 2);
     assert.equal(voteAttempts.get("pragmatist"), 2);
-    const entries = debug.getEntries();
-    assert(entries.some(entry => entry.agent === "skeptic" &&
-        entry.phase === "vote" && entry.error === "INVALID_VOTE" && entry.attempt === 1));
-    assert(entries.some(entry => entry.agent === "skeptic" &&
-        entry.phase === "vote" && entry.status === "success" && entry.attempt === 2));
-    assert(entries.some(entry => entry.agent === "pragmatist" &&
-        entry.phase === "vote" && entry.error === "PROVIDER_INVALID_RESPONSE"));
-    assert(entries.some(entry => entry.agent === "optimist" &&
-        entry.phase === "runoff" && entry.status === "skipped"));
-    assert(!JSON.stringify(entries).includes("private prompt"));
 });
 
-test("failed phases produce skipped statuses and invalid votes are not counted", async () => {
+test("failed phases and invalid votes produce a partial result", async () => {
     const catalog = new AgentCatalog();
-    const debug = new AgentDebugLog();
+    let voteAttempts = 0;
     const providers = Object.fromEntries(catalog.getAll().map(agent => [
         agent.resultKey,
         {
@@ -86,6 +69,9 @@ test("failed phases produce skipped statuses and invalid votes are not counted",
                     throw new Error("secret provider message");
                 }
                 if (prompt.includes("Choose the single candidate")) {
+                    if (agent.id === "optimist") {
+                        voteAttempts += 1;
+                    }
                     return agent.id === "optimist" ? "invalid" : '{"candidateId":"C1"}';
                 }
                 return `Answer ${agent.id}`;
@@ -93,7 +79,7 @@ test("failed phases produce skipped statuses and invalid votes are not counted",
         }
     ]));
     const orchestrator = new CollaborationOrchestrator(
-        new ProviderService(providers, catalog), catalog, new ConsensusService(), debug
+        new ProviderService(providers, catalog), catalog, new ConsensusService()
     );
 
     const result = await orchestrator.run("question", { includeHistory: true });
@@ -102,25 +88,21 @@ test("failed phases produce skipped statuses and invalid votes are not counted",
     assert.equal(result.discussionHistory.finalVotes.find(
         vote => vote.id === "optimist"
     ).candidateId, null);
-    const entries = debug.getEntries();
-    assert(entries.some(entry => entry.agent === "skeptic" &&
-        entry.phase === "analysis" && entry.status === "failed"));
-    assert(entries.some(entry => entry.agent === "skeptic" &&
-        entry.phase === "discussion" && entry.status === "skipped"));
-    assert.equal(entries.filter(entry => entry.agent === "optimist" &&
-        entry.phase === "vote" && entry.error === "INVALID_VOTE").length, 2);
-    assert(!JSON.stringify(entries).includes("secret provider message"));
+    assert.equal(voteAttempts, 2);
 });
 
 test("runoff votes must name a finalist and failures mark the run partial", async () => {
     const catalog = new AgentCatalog();
-    const debug = new AgentDebugLog();
+    let runoffAttempts = 0;
     const firstVotes = ["C1", "C1", "C2", "C2", "C3"];
     const providers = Object.fromEntries(catalog.getAll().map((agent, index) => [
         agent.resultKey,
         {
             async generate(prompt) {
                 if (prompt.includes("No candidate won a majority")) {
+                    if (index === 0) {
+                        runoffAttempts += 1;
+                    }
                     return index === 0
                         ? '{"candidateId":"C3"}'
                         : '{"candidateId":"C1"}';
@@ -133,7 +115,7 @@ test("runoff votes must name a finalist and failures mark the run partial", asyn
         }
     ]));
     const orchestrator = new CollaborationOrchestrator(
-        new ProviderService(providers, catalog), catalog, new ConsensusService(), debug
+        new ProviderService(providers, catalog), catalog, new ConsensusService()
     );
 
     const result = await orchestrator.run("question", { includeHistory: true });
@@ -141,54 +123,5 @@ test("runoff votes must name a finalist and failures mark the run partial", asyn
     assert.equal(result.status, "partial_failure");
     assert.equal(result.votes.C1, 4);
     assert.equal(result.discussionHistory.runoffVotes[0].candidateId, null);
-    assert.equal(debug.getEntries().filter(entry => entry.agent === "optimist" &&
-        entry.phase === "runoff" && entry.error === "INVALID_VOTE").length, 2);
-});
-
-test("single-agent requests log unused agents and phases as skipped", async () => {
-    const catalog = new AgentCatalog();
-    const log = new AgentDebugLog();
-    const providers = Object.fromEntries(catalog.getAll().map(agent => [
-        agent.resultKey,
-        { async generate() { return `Answer ${agent.id}`; } }
-    ]));
-    const service = new CollaborationService(
-        new ProviderService(providers, catalog), catalog, log
-    );
-    const result = await service.ask("question", {
-        mode: "single", agentId: "skeptic"
-    });
-
-    assert.equal(result.status, "success");
-    const entries = log.getEntries();
-    assert(entries.some(entry => entry.agent === "skeptic" &&
-        entry.phase === "initial" && entry.status === "success"));
-    assert(entries.some(entry => entry.agent === "optimist" &&
-        entry.phase === "initial" && entry.status === "skipped"));
-    assert(entries.some(entry => entry.agent === "skeptic" &&
-        entry.phase === "vote" && entry.status === "skipped"));
-});
-
-test("debug log access is restricted to administrators and entries are bounded", async () => {
-    const log = new AgentDebugLog(1);
-    const agent = { id: "optimist", provider: "openai" };
-    log.record("run", agent, "initial", "started");
-    log.record("run", agent, "initial", "success");
-    const auth = new AuthorizationService();
-    const admin = new AgentDebugController(
-        { async authenticate() { return { role: "administrator" }; } }, auth, log
-    );
-    const user = new AgentDebugController(
-        { async authenticate() { return { role: "user" }; } }, auth, log
-    );
-    const anonymous = new AgentDebugController(
-        { async authenticate() { throw new HttpError(401, "UNAUTHORIZED"); } }, auth, log
-    );
-
-    const response = await admin.getLogs({});
-    assert.equal(response.body.entries.length, 1);
-    assert.equal(response.body.entries[0].status, "success");
-    assert.equal(response.headers["Cache-Control"], "no-store");
-    await assert.rejects(user.getLogs({}), error => error.status === 403);
-    await assert.rejects(anonymous.getLogs({}), error => error.status === 401);
+    assert.equal(runoffAttempts, 2);
 });
