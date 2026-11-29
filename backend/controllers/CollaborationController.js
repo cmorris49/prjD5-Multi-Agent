@@ -1,37 +1,69 @@
 // Handles HTTP requests for multi-agent collaboration and provider availability.
 import { HttpError } from "../errors/HttpError.js";
+import { usageContext } from "../services/UsageContext.js";
 
 export class CollaborationController {
     constructor(
         authenticationGuard,
         collaborationService,
+        usageRepository,
         maximumPromptLength = 2000
     ) {
         this.authenticationGuard = authenticationGuard;
         this.collaborationService = collaborationService;
+        this.usageRepository = usageRepository;
         this.maximumPromptLength = maximumPromptLength;
     }
 
     async ask(request, body) {
-        await this.authenticationGuard.authenticate(request);
+        const user = await this.authenticationGuard.authenticate(request);
 
         const { prompt, options } = this.#validateRequest(body);
-        const result = await this.collaborationService.ask(prompt, options);
+        return usageContext.run(async usage => {
+            const startedAt = Date.now();
+            let statusCode = 500;
 
-        if (result.status === "failed") {
-            return {
-                status: 502,
-                body: {
-                    error: "ALL_PROVIDERS_FAILED",
-                    ...result
+            try {
+                const result = await this.collaborationService.ask(
+                    prompt,
+                    options
+                );
+
+                statusCode = result.status === "failed" ? 502 : 200;
+
+                if (result.status === "failed") {
+                    return {
+                        status: statusCode,
+                        body: {
+                            error: "ALL_PROVIDERS_FAILED",
+                            ...result
+                        }
+                    };
                 }
-            };
-        }
 
-        return {
-            status: 200,
-            body: result
-        };
+                return {
+                    status: statusCode,
+                    body: result
+                };
+            } finally {
+                if (this.usageRepository) {
+                    try {
+                        await this.usageRepository.record({
+                            userId: user.id,
+                            endpoint: "/api/collab/ask",
+                            statusCode,
+                            durationMs: Date.now() - startedAt,
+                            ...usage
+                        });
+                    } catch (error) {
+                        console.error(
+                            "Failed to record API usage:",
+                            error.code ?? error.message
+                        );
+                    }
+                }
+            }
+        });
     }
 
     #validateRequest(body) {

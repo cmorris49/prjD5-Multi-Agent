@@ -4,6 +4,7 @@ import { AuthController } from "./controllers/AuthController.js";
 import { CollaborationController } from "./controllers/CollaborationController.js";
 import { Database } from "./database/Database.js";
 import { HttpError } from "./errors/HttpError.js";
+import { UsageRepository } from "./repositories/UsageRepository.js";
 import { UserRepository } from "./repositories/UserRepository.js";
 import { ClientAddressResolver } from "./security/ClientAddressResolver.js";
 import { CorsPolicy } from "./security/CorsPolicy.js";
@@ -219,10 +220,12 @@ class ApiServer {
             this.providerService,
             agentCatalog
         );
+        const usageRepository = new UsageRepository(this.database);
 
         return new CollaborationController(
             this.authController.authenticationGuard,
             collaborationService,
+            usageRepository,
             MAX_PROMPT_LENGTH
         );
     }

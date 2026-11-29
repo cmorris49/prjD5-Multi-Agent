@@ -1,4 +1,4 @@
--- Creates the users table and its supporting indexes when they do not already exist.
+-- Creates the application tables and supporting indexes for a fresh database.
 CREATE TABLE IF NOT EXISTS users (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
     email VARCHAR(254) NOT NULL,
@@ -17,6 +17,10 @@ CREATE TABLE IF NOT EXISTS api_usage (
     endpoint VARCHAR(255) NOT NULL,
     status_code SMALLINT UNSIGNED NOT NULL,
     duration_ms INT UNSIGNED NOT NULL,
+    provider_requests INT UNSIGNED NOT NULL DEFAULT 0,
+    input_tokens BIGINT UNSIGNED NOT NULL DEFAULT 0,
+    output_tokens BIGINT UNSIGNED NOT NULL DEFAULT 0,
+    total_tokens BIGINT UNSIGNED NOT NULL DEFAULT 0,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
     KEY idx_api_usage_user_created (user_id, created_at),
