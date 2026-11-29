@@ -1,4 +1,6 @@
 // Defines shared AI provider behavior, response parsing, timeouts, and provider errors.
+import { usageContext } from "../UsageContext.js";
+
 export class ProviderError extends Error {
     constructor(code, message, {
         status = null,
@@ -30,6 +32,7 @@ export class BaseProvider {
         }
 
         let response;
+        usageContext.recordProviderRequest();
 
         try {
             response = await fetch(url, {
@@ -88,6 +91,8 @@ export class BaseProvider {
                 }
             );
         }
+
+        usageContext.recordTokenUsage(data?.usage ?? data?.usageMetadata);
 
         return data;
     }

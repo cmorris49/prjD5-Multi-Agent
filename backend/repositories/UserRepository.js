@@ -50,14 +50,37 @@ export class UserRepository {
     async findAllPublic() {
         const [rows] = await this.database.execute(
             `SELECT
-                id,
-                email,
-                role,
-                created_at AS createdAt
+                users.id,
+                users.email,
+                users.role,
+                users.created_at AS createdAt,
+                COUNT(api_usage.id) AS apiRequests,
+                COALESCE(SUM(api_usage.provider_requests), 0)
+                    AS providerRequests,
+                COALESCE(SUM(api_usage.input_tokens), 0)
+                    AS inputTokens,
+                COALESCE(SUM(api_usage.output_tokens), 0)
+                    AS outputTokens,
+                COALESCE(SUM(api_usage.total_tokens), 0)
+                    AS totalTokens
              FROM users
-             ORDER BY id ASC`
+             LEFT JOIN api_usage
+                ON api_usage.user_id = users.id
+             GROUP BY
+                users.id,
+                users.email,
+                users.role,
+                users.created_at
+             ORDER BY users.id ASC`
         );
 
-        return rows;
+        return rows.map(user => ({
+            ...user,
+            apiRequests: Number(user.apiRequests),
+            providerRequests: Number(user.providerRequests),
+            inputTokens: Number(user.inputTokens),
+            outputTokens: Number(user.outputTokens),
+            totalTokens: Number(user.totalTokens)
+        }));
     }
 }

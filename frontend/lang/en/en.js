@@ -77,6 +77,7 @@ export const en = {
         usersHeading: "Registered users",
         emailColumn: "Email",
         roleColumn: "Role",
+        usageColumn: "API usage",
         createdColumn: "Registered",
         loadingUsers: "Loading users...",
         noUsers: "No registered users were found.",

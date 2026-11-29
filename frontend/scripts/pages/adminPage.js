@@ -63,17 +63,35 @@ class AdminPage {
         const row = document.createElement("tr");
         const emailCell = document.createElement("td");
         const roleCell = document.createElement("td");
+        const usageCell = document.createElement("td");
         const createdCell = document.createElement("td");
 
         emailCell.textContent = user.email;
         roleCell.textContent = this.services.localization.language.roles[
             user.role
         ] ?? this.services.localization.get("admin.unknownRole");
+        usageCell.textContent = [
+            `${this.#formatNumber(user.totalTokens)} tokens`,
+            `${this.#formatNumber(user.apiRequests)} API requests`
+        ].join(" · ");
+        usageCell.title = [
+            `${this.#formatNumber(user.inputTokens)} input tokens`,
+            `${this.#formatNumber(user.outputTokens)} output tokens`,
+            `${this.#formatNumber(user.providerRequests)} provider requests`
+        ].join(" · ");
         createdCell.textContent = this.#formatDate(user.createdAt);
 
-        row.append(emailCell, roleCell, createdCell);
+        row.append(emailCell, roleCell, usageCell, createdCell);
 
         return row;
+    }
+
+    #formatNumber(value) {
+        const number = Number(value);
+
+        return new Intl.NumberFormat(en.locale).format(
+            Number.isFinite(number) ? number : 0
+        );
     }
 
     #formatDate(value) {
