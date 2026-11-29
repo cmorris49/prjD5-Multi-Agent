@@ -12,6 +12,9 @@ export class ProviderInterface {
         agentInput,
         resultsContainer,
         consensusElement,
+        reviewerElement,
+        reviewerStatus,
+        reviewerExplanation,
         messageElement,
         agentField,
         promptCount,
@@ -27,6 +30,9 @@ export class ProviderInterface {
         this.submitButton = form.querySelector("button[type='submit']");
         this.resultsContainer = resultsContainer;
         this.consensusElement = consensusElement;
+        this.reviewerElement = reviewerElement;
+        this.reviewerStatus = reviewerStatus;
+        this.reviewerExplanation = reviewerExplanation;
         this.messageElement = messageElement;
         this.agentField = agentField;
         this.promptCount = promptCount;
@@ -136,6 +142,7 @@ export class ProviderInterface {
 
             this.#renderAgents(data.agents);
             this.#renderConsensus(data);
+            this.#renderReview(data);
 
             if (data.status === "partial_failure") {
                 this.#setMessage("user.partialFailure");
@@ -293,9 +300,35 @@ export class ProviderInterface {
             .replace("{votes}", String(count));
     }
 
+    #renderReview(data) {
+        if (data.mode !== "consensus" || !data.review) {
+            return;
+        }
+
+        const review = data.review;
+        const labels = {
+            same_conclusion: "user.reviewerSameConclusion",
+            fundamental_disagreement: "user.reviewerDisagreement",
+            uncertain: "user.reviewerUncertain"
+        };
+        const label = review.status === "success"
+            ? labels[review.classification] ?? "user.reviewerUncertain"
+            : review.status === "not_run"
+                ? "user.reviewerNotRun"
+                : "user.reviewerFailed";
+        this.reviewerStatus.textContent = this.localization.get(label);
+        this.reviewerExplanation.textContent = review.status === "success"
+            ? review.explanation
+            : "";
+        this.reviewerElement.hidden = false;
+    }
+
     #clearConsensus() {
         this.consensusElement.textContent = "";
         this.consensusElement.classList.remove("success", "consensus-banner");
+        this.reviewerElement.hidden = true;
+        this.reviewerStatus.textContent = "";
+        this.reviewerExplanation.textContent = "";
 
         for (const { section, badge } of this.cards.values()) {
             section.classList.remove("is-winner");

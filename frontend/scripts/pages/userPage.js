@@ -56,6 +56,9 @@ class UserPage {
             dialog: document.getElementById("answerDialog"),
             resultsContainer: document.getElementById("results"),
             consensusElement: document.getElementById("consensusResult"),
+            reviewerElement: document.getElementById("reviewerResult"),
+            reviewerStatus: document.getElementById("reviewerStatus"),
+            reviewerExplanation: document.getElementById("reviewerExplanation"),
             messageElement: this.messageElement
         });
 

@@ -1,5 +1,6 @@
 // Runs the multi-agent response and voting workflow through its collaboration phases.
 import { ProviderError } from "./providers/baseProvider.js";
+import { ReviewerService } from "./ReviewerService.js";
 
 export class CollaborationOrchestrator {
     constructor(
@@ -10,6 +11,7 @@ export class CollaborationOrchestrator {
         this.providerService = providerService;
         this.agentCatalog = agentCatalog;
         this.consensusService = consensusService;
+        this.reviewerService = new ReviewerService(providerService);
     }
 
     async run(prompt, { includeHistory = false } = {}) {
@@ -203,18 +205,28 @@ export class CollaborationOrchestrator {
             }));
         }
 
+        const review = await this.reviewerService.review({
+            prompt,
+            agents,
+            candidates,
+            consensus,
+            history
+        });
+
         return this.#result({
             agents,
             candidates,
             consensus,
             history,
             includeHistory,
+            review,
             status: this.#hasFailures(
                 agents,
                 analyses,
                 discussions,
                 voteResponses
-            ) || votes.some(vote => vote === null) || runoffFailed
+            ) || votes.some(vote => vote === null) || runoffFailed ||
+                review.status === "failed"
                 ? "partial_failure"
                 : "success"
         });
@@ -297,7 +309,8 @@ export class CollaborationOrchestrator {
         consensus,
         history,
         includeHistory,
-        status
+        status,
+        review = { status: "not_run" }
     }) {
         return {
             mode: "consensus",
@@ -305,6 +318,7 @@ export class CollaborationOrchestrator {
             agents,
             candidates,
             ...consensus,
+            review,
             ...(includeHistory ? { discussionHistory: history } : {})
         };
     }

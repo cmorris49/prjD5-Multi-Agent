@@ -28,6 +28,9 @@ test("malformed votes are retried once", async () => {
         agent.resultKey,
         {
             async generate(prompt) {
+                if (prompt.startsWith("You are the Reviewer")) {
+                    return '{"classification":"uncertain","explanation":"Not enough evidence."}';
+                }
                 if (prompt.includes("Choose the single candidate")) {
                     const attempts = (voteAttempts.get(agent.id) ?? 0) + 1;
                     voteAttempts.set(agent.id, attempts);
@@ -53,6 +56,7 @@ test("malformed votes are retried once", async () => {
     const result = await orchestrator.run("private prompt", { includeHistory: true });
 
     assert.equal(result.consensusReached, true);
+    assert.equal(result.status, "success");
     assert.equal(result.votes.C1, 5);
     assert.equal(voteAttempts.get("skeptic"), 2);
     assert.equal(voteAttempts.get("pragmatist"), 2);
@@ -65,6 +69,9 @@ test("failed phases and invalid votes produce a partial result", async () => {
         agent.resultKey,
         {
             async generate(prompt) {
+                if (prompt.startsWith("You are the Reviewer")) {
+                    return '{"classification":"uncertain","explanation":"Not enough evidence."}';
+                }
                 if (prompt.includes("Analyze each candidate") && agent.id === "skeptic") {
                     throw new Error("secret provider message");
                 }
@@ -99,6 +106,9 @@ test("runoff votes must name a finalist and failures mark the run partial", asyn
         agent.resultKey,
         {
             async generate(prompt) {
+                if (prompt.startsWith("You are the Reviewer")) {
+                    return '{"classification":"uncertain","explanation":"Not enough evidence."}';
+                }
                 if (prompt.includes("No candidate won a majority")) {
                     if (index === 0) {
                         runoffAttempts += 1;

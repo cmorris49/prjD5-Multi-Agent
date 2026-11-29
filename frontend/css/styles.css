@@ -174,6 +174,19 @@ button:disabled {
     border-top: 1px solid #d7dde7;
 }
 
+.reviewer-result {
+    padding: 1rem;
+    border: 1px solid #d7dde7;
+    border-radius: 0.25rem;
+    background: #ffffff;
+}
+
+.reviewer-result p:last-child {
+    margin-bottom: 0;
+    color: #526174;
+    font-size: 0.9rem;
+}
+
 .provider-results {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));

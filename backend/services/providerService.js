@@ -60,6 +60,10 @@ export class ProviderService {
         return provider.generate(prompt);
     }
 
+    async askReviewer(prompt) {
+        return this.askAgent({ resultKey: "openai", id: "reviewer" }, prompt);
+    }
+
     describeFailure(name, error) {
         const isProviderError = error instanceof ProviderError;
         const code = isProviderError ? error.code : "PROVIDER_FAILED";
