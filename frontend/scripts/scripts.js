@@ -15,6 +15,7 @@ export class ProviderInterface {
         reviewerElement,
         reviewerStatus,
         reviewerExplanation,
+        onUsage,
         messageElement,
         agentField,
         promptCount,
@@ -33,6 +34,7 @@ export class ProviderInterface {
         this.reviewerElement = reviewerElement;
         this.reviewerStatus = reviewerStatus;
         this.reviewerExplanation = reviewerExplanation;
+        this.onUsage = onUsage;
         this.messageElement = messageElement;
         this.agentField = agentField;
         this.promptCount = promptCount;
@@ -140,6 +142,8 @@ export class ProviderInterface {
                 ...(mode === "single" ? { agent: this.agentInput.value } : {})
             });
 
+            this.onUsage?.(data.usage);
+
             this.#renderAgents(data.agents);
             this.#renderConsensus(data);
             this.#renderReview(data);
@@ -148,6 +152,8 @@ export class ProviderInterface {
                 this.#setMessage("user.partialFailure");
             }
         } catch (error) {
+            this.onUsage?.(error.details?.usage);
+
             if (error.status === 401) {
                 this.navigation.goToLogin("expired");
                 return;

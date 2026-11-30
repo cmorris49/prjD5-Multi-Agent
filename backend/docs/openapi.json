@@ -1,0 +1,771 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Multi-Agent Tribunal API",
+    "version": "1.0.0",
+    "description": "Versioned REST API for authentication, user-owned saved questions, multi-provider AI collaboration, API consumption, and administrator statistics. Authentication uses a signed JWT in the HttpOnly `auth_session` cookie."
+  },
+  "servers": [
+    {
+      "url": "https://api.cmorris.xyz",
+      "description": "Production API"
+    }
+  ],
+  "tags": [
+    { "name": "Authentication" },
+    { "name": "Questions" },
+    { "name": "Collaboration" },
+    { "name": "Usage" },
+    { "name": "Administration" }
+  ],
+  "paths": {
+    "/api/v1/auth/register": {
+      "post": {
+        "tags": ["Authentication"],
+        "summary": "Register a regular user",
+        "description": "Creates a user account. Roles cannot be selected by the client.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/RegistrationRequest" },
+              "example": {
+                "email": "user@example.com",
+                "password": "Password1"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Account created",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/UserResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "409": {
+            "description": "Email already registered",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" },
+                "example": { "error": "EMAIL_ALREADY_REGISTERED" }
+              }
+            }
+          },
+          "415": { "$ref": "#/components/responses/UnsupportedMediaType" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    },
+    "/api/v1/auth/login": {
+      "post": {
+        "tags": ["Authentication"],
+        "summary": "Log in",
+        "description": "Validates credentials and sets the signed JWT in the Secure, HttpOnly `auth_session` cookie.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/LoginRequest" },
+              "example": {
+                "email": "user@example.com",
+                "password": "Password1"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Authenticated",
+            "headers": {
+              "Set-Cookie": {
+                "description": "JWT session cookie",
+                "schema": {
+                  "type": "string",
+                  "example": "auth_session=...; HttpOnly; Secure; Path=/; SameSite=Lax"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/UserResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": {
+            "description": "Invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" },
+                "example": { "error": "INVALID_CREDENTIALS" }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many failed login attempts",
+            "headers": {
+              "Retry-After": {
+                "schema": { "type": "integer" }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "415": { "$ref": "#/components/responses/UnsupportedMediaType" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    },
+    "/api/v1/auth/logout": {
+      "post": {
+        "tags": ["Authentication"],
+        "summary": "Log out",
+        "description": "Expires the authentication cookie.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Logged out",
+            "headers": {
+              "Set-Cookie": {
+                "schema": {
+                  "type": "string",
+                  "example": "auth_session=; Max-Age=0; HttpOnly; Secure; Path=/"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["message"],
+                  "properties": {
+                    "message": { "type": "string", "example": "Logged out." }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users/me": {
+      "get": {
+        "tags": ["Authentication"],
+        "summary": "Get the authenticated user",
+        "responses": {
+          "200": {
+            "description": "Current user",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/UserResponse" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    },
+    "/api/v1/questions": {
+      "get": {
+        "tags": ["Questions"],
+        "summary": "List the authenticated user's saved questions",
+        "responses": {
+          "200": {
+            "description": "Saved questions and updated usage",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/QuestionListResponse" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      },
+      "post": {
+        "tags": ["Questions"],
+        "summary": "Save a question",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/QuestionWriteRequest" },
+              "example": {
+                "title": "Architecture comparison",
+                "prompt": "Compare monolithic and service-oriented architectures."
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Question saved",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/QuestionResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "413": { "$ref": "#/components/responses/RequestTooLarge" },
+          "415": { "$ref": "#/components/responses/UnsupportedMediaType" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    },
+    "/api/v1/questions/{id}": {
+      "parameters": [
+        { "$ref": "#/components/parameters/QuestionId" }
+      ],
+      "get": {
+        "tags": ["Questions"],
+        "summary": "Get one owned saved question",
+        "responses": {
+          "200": {
+            "description": "Saved question and updated usage",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/QuestionResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/QuestionNotFound" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      },
+      "patch": {
+        "tags": ["Questions"],
+        "summary": "Update one owned saved question",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/QuestionUpdateRequest" },
+              "example": { "title": "Updated architecture comparison" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Question updated",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/QuestionResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/QuestionNotFound" },
+          "413": { "$ref": "#/components/responses/RequestTooLarge" },
+          "415": { "$ref": "#/components/responses/UnsupportedMediaType" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      },
+      "delete": {
+        "tags": ["Questions"],
+        "summary": "Delete one owned saved question",
+        "responses": {
+          "200": {
+            "description": "Question deleted",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/QuestionDeleteResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/QuestionNotFound" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    },
+    "/api/v1/collaborations": {
+      "post": {
+        "tags": ["Collaboration"],
+        "summary": "Ask one agent or run the multi-agent consensus workflow",
+        "description": "Consensus mode runs initial responses, analysis, discussion, structured voting, an optional runoff, and an OpenAI reviewer assessment. Provider failures may produce a partial result.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CollaborationRequest" },
+              "examples": {
+                "consensus": {
+                  "value": {
+                    "prompt": "What are the main tradeoffs of microservices?",
+                    "mode": "consensus"
+                  }
+                },
+                "single": {
+                  "value": {
+                    "prompt": "Review this project idea for risks.",
+                    "mode": "single",
+                    "agent": "skeptic"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful or partially successful collaboration",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CollaborationResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "413": { "$ref": "#/components/responses/RequestTooLarge" },
+          "415": { "$ref": "#/components/responses/UnsupportedMediaType" },
+          "502": {
+            "description": "All requested providers failed",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CollaborationResponse" }
+              }
+            }
+          },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    },
+    "/api/v1/usage/me": {
+      "get": {
+        "tags": ["Usage"],
+        "summary": "Get the authenticated user's API consumption",
+        "description": "This reporting request does not consume a free call.",
+        "responses": {
+          "200": {
+            "description": "Current usage",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/UsageResponse" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    },
+    "/api/v1/admin/users/usage": {
+      "get": {
+        "tags": ["Administration"],
+        "summary": "List users and their API consumption",
+        "responses": {
+          "200": {
+            "description": "Registered users with usage totals",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AdminUsersResponse" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    },
+    "/api/v1/admin/endpoints/statistics": {
+      "get": {
+        "tags": ["Administration"],
+        "summary": "Get counted request totals grouped by method and endpoint",
+        "responses": {
+          "200": {
+            "description": "Endpoint statistics",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/EndpointStatisticsResponse" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    }
+  },
+  "security": [
+    { "cookieAuth": [] }
+  ],
+  "components": {
+    "securitySchemes": {
+      "cookieAuth": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "auth_session",
+        "description": "Signed JWT set by POST /api/v1/auth/login. The cookie is HttpOnly, Secure, host-only, and expires with the JWT."
+      }
+    },
+    "parameters": {
+      "QuestionId": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Positive saved-question ID. A user can access only their own records.",
+        "schema": { "type": "integer", "format": "int64", "minimum": 1 }
+      }
+    },
+    "schemas": {
+      "RegistrationRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["email", "password"],
+        "properties": {
+          "email": { "type": "string", "format": "email", "maxLength": 254 },
+          "password": {
+            "type": "string",
+            "format": "password",
+            "minLength": 8,
+            "maxLength": 72,
+            "description": "Must include at least one letter and one number and must not exceed 72 UTF-8 bytes."
+          }
+        }
+      },
+      "LoginRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["email", "password"],
+        "properties": {
+          "email": { "type": "string", "format": "email", "maxLength": 254 },
+          "password": { "type": "string", "format": "password", "maxLength": 72 }
+        }
+      },
+      "User": {
+        "type": "object",
+        "required": ["id", "email", "role"],
+        "properties": {
+          "id": { "type": "integer", "format": "int64", "minimum": 1 },
+          "email": { "type": "string", "format": "email" },
+          "role": { "type": "string", "enum": ["user", "administrator"] },
+          "createdAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "UserResponse": {
+        "type": "object",
+        "required": ["user"],
+        "properties": {
+          "user": { "$ref": "#/components/schemas/User" }
+        }
+      },
+      "Question": {
+        "type": "object",
+        "required": ["id", "title", "prompt", "createdAt", "updatedAt"],
+        "properties": {
+          "id": { "type": "integer", "format": "int64", "minimum": 1 },
+          "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "prompt": { "type": "string", "minLength": 1, "maxLength": 2000 },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "QuestionWriteRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["title", "prompt"],
+        "properties": {
+          "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "prompt": { "type": "string", "minLength": 1, "maxLength": 2000 }
+        }
+      },
+      "QuestionUpdateRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 1,
+        "properties": {
+          "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "prompt": { "type": "string", "minLength": 1, "maxLength": 2000 }
+        }
+      },
+      "UsageSummary": {
+        "type": "object",
+        "required": [
+          "totalRequests",
+          "freeCallLimit",
+          "freeCallsRemaining",
+          "freeAllowanceExhausted",
+          "exceededFreeAllowance",
+          "warningCode",
+          "providerRequests",
+          "inputTokens",
+          "outputTokens",
+          "totalTokens"
+        ],
+        "properties": {
+          "totalRequests": { "type": "integer", "minimum": 0 },
+          "freeCallLimit": { "type": "integer", "const": 20 },
+          "freeCallsRemaining": { "type": "integer", "minimum": 0, "maximum": 20 },
+          "freeAllowanceExhausted": { "type": "boolean" },
+          "exceededFreeAllowance": { "type": "boolean" },
+          "warningCode": {
+            "type": ["string", "null"],
+            "enum": ["FREE_ALLOWANCE_EXHAUSTED", null]
+          },
+          "providerRequests": { "type": "integer", "minimum": 0 },
+          "inputTokens": { "type": "integer", "minimum": 0 },
+          "outputTokens": { "type": "integer", "minimum": 0 },
+          "totalTokens": { "type": "integer", "minimum": 0 }
+        }
+      },
+      "UsageResponse": {
+        "type": "object",
+        "required": ["usage"],
+        "properties": {
+          "usage": { "$ref": "#/components/schemas/UsageSummary" }
+        }
+      },
+      "QuestionResponse": {
+        "allOf": [
+          {
+            "type": "object",
+            "required": ["question"],
+            "properties": {
+              "question": { "$ref": "#/components/schemas/Question" }
+            }
+          },
+          { "$ref": "#/components/schemas/UsageResponse" }
+        ]
+      },
+      "QuestionListResponse": {
+        "allOf": [
+          {
+            "type": "object",
+            "required": ["questions"],
+            "properties": {
+              "questions": {
+                "type": "array",
+                "items": { "$ref": "#/components/schemas/Question" }
+              }
+            }
+          },
+          { "$ref": "#/components/schemas/UsageResponse" }
+        ]
+      },
+      "QuestionDeleteResponse": {
+        "allOf": [
+          {
+            "type": "object",
+            "required": ["deleted", "id"],
+            "properties": {
+              "deleted": { "type": "boolean", "const": true },
+              "id": { "type": "integer", "format": "int64" }
+            }
+          },
+          { "$ref": "#/components/schemas/UsageResponse" }
+        ]
+      },
+      "CollaborationRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["prompt"],
+        "properties": {
+          "prompt": { "type": "string", "minLength": 1, "maxLength": 2000 },
+          "mode": { "type": "string", "enum": ["single", "consensus"], "default": "consensus" },
+          "agent": {
+            "type": "string",
+            "enum": ["optimist", "skeptic", "logical_analyst", "creative_thinker", "pragmatist"],
+            "description": "Required when mode is single."
+          },
+          "includeHistory": { "type": "boolean", "default": false }
+        }
+      },
+      "AgentResult": {
+        "type": "object",
+        "required": ["id", "provider", "status"],
+        "properties": {
+          "id": { "type": "string" },
+          "provider": { "type": "string" },
+          "status": { "type": "string", "enum": ["success", "failed", "not_requested"] },
+          "answer": { "type": "string" },
+          "error": { "type": "string" }
+        }
+      },
+      "Candidate": {
+        "type": "object",
+        "required": ["id", "agentIds", "answer"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^C[1-9][0-9]*$" },
+          "agentIds": { "type": "array", "items": { "type": "string" } },
+          "answer": { "type": "string" }
+        }
+      },
+      "ReviewerAssessment": {
+        "type": "object",
+        "required": ["status"],
+        "properties": {
+          "status": { "type": "string", "enum": ["success", "failed", "not_run"] },
+          "classification": {
+            "type": "string",
+            "enum": ["same_conclusion", "fundamental_disagreement", "uncertain"]
+          },
+          "explanation": { "type": "string", "maxLength": 8000 },
+          "error": { "type": "string", "enum": ["REVIEWER_FAILED"] }
+        }
+      },
+      "CollaborationResponse": {
+        "type": "object",
+        "required": ["mode", "status", "agents", "usage"],
+        "properties": {
+          "error": { "type": "string", "example": "ALL_PROVIDERS_FAILED" },
+          "mode": { "type": "string", "enum": ["single", "consensus"] },
+          "status": { "type": "string", "enum": ["success", "partial_failure", "failed"] },
+          "answer": { "type": ["string", "null"] },
+          "agents": { "type": "array", "items": { "$ref": "#/components/schemas/AgentResult" } },
+          "candidates": { "type": "array", "items": { "$ref": "#/components/schemas/Candidate" } },
+          "consensusReached": { "type": "boolean" },
+          "winningCandidate": { "type": ["string", "null"] },
+          "votes": {
+            "type": "object",
+            "additionalProperties": { "type": "integer", "minimum": 0 }
+          },
+          "runoff": { "type": "boolean" },
+          "firstRoundVotes": {
+            "type": "object",
+            "additionalProperties": { "type": "integer", "minimum": 0 }
+          },
+          "review": { "$ref": "#/components/schemas/ReviewerAssessment" },
+          "discussionHistory": { "type": "object", "additionalProperties": true },
+          "usage": { "$ref": "#/components/schemas/UsageSummary" }
+        }
+      },
+      "AdminUserUsage": {
+        "allOf": [
+          { "$ref": "#/components/schemas/User" },
+          {
+            "type": "object",
+            "required": ["apiRequests", "providerRequests", "inputTokens", "outputTokens", "totalTokens"],
+            "properties": {
+              "apiRequests": { "type": "integer", "minimum": 0 },
+              "providerRequests": { "type": "integer", "minimum": 0 },
+              "inputTokens": { "type": "integer", "minimum": 0 },
+              "outputTokens": { "type": "integer", "minimum": 0 },
+              "totalTokens": { "type": "integer", "minimum": 0 }
+            }
+          }
+        ]
+      },
+      "AdminUsersResponse": {
+        "type": "object",
+        "required": ["users"],
+        "properties": {
+          "users": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/AdminUserUsage" }
+          }
+        }
+      },
+      "EndpointStatistic": {
+        "type": "object",
+        "required": ["method", "endpoint", "totalRequests", "averageDurationMs", "totalTokens"],
+        "properties": {
+          "method": { "type": "string", "enum": ["GET", "POST", "PATCH", "DELETE"] },
+          "endpoint": { "type": "string" },
+          "totalRequests": { "type": "integer", "minimum": 0 },
+          "averageDurationMs": { "type": "integer", "minimum": 0 },
+          "totalTokens": { "type": "integer", "minimum": 0 }
+        }
+      },
+      "EndpointStatisticsResponse": {
+        "type": "object",
+        "required": ["endpoints"],
+        "properties": {
+          "endpoints": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/EndpointStatistic" }
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": { "type": "string", "example": "INVALID_PROMPT" }
+        }
+      }
+    },
+    "responses": {
+      "BadRequest": {
+        "description": "Invalid request body or parameters",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/Error" }
+          }
+        }
+      },
+      "Unauthorized": {
+        "description": "Missing, invalid, or expired authentication cookie",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/Error" },
+            "example": { "error": "UNAUTHORIZED" }
+          }
+        }
+      },
+      "Forbidden": {
+        "description": "Administrator role required",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/Error" },
+            "example": { "error": "FORBIDDEN" }
+          }
+        }
+      },
+      "QuestionNotFound": {
+        "description": "The saved question does not exist or belongs to another user",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/Error" },
+            "example": { "error": "QUESTION_NOT_FOUND" }
+          }
+        }
+      },
+      "RequestTooLarge": {
+        "description": "JSON body exceeds 10,000 bytes",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/Error" },
+            "example": { "error": "REQUEST_TOO_LARGE" }
+          }
+        }
+      },
+      "UnsupportedMediaType": {
+        "description": "Content-Type must be application/json",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/Error" },
+            "example": { "error": "INVALID_CONTENT_TYPE" }
+          }
+        }
+      },
+      "ServerError": {
+        "description": "Unexpected server error",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/Error" },
+            "example": { "error": "SERVER_ERROR" }
+          }
+        }
+      }
+    }
+  }
+}

@@ -35,7 +35,10 @@ export class CorsPolicy {
         }
 
         this.#validatePreflight(request);
-        response.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+        response.setHeader(
+            "Access-Control-Allow-Methods",
+            "GET, POST, PATCH, DELETE, OPTIONS"
+        );
         response.setHeader("Access-Control-Allow-Headers", "Content-Type");
         response.setHeader("Access-Control-Max-Age", "600");
 
@@ -45,7 +48,8 @@ export class CorsPolicy {
     #validatePreflight(request) {
         const requestedMethod = request.headers["access-control-request-method"];
 
-        if (!requestedMethod || !["GET", "POST"].includes(requestedMethod)) {
+        if (!requestedMethod ||
+            !["GET", "POST", "PATCH", "DELETE"].includes(requestedMethod)) {
             throw new HttpError(403, "CORS_PREFLIGHT_REJECTED");
         }
 

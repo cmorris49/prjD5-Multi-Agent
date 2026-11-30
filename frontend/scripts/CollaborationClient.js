@@ -5,7 +5,7 @@ export class CollaborationClient {
     }
 
     async ask(prompt, options = {}) {
-        return this.apiClient.request("/api/collab/ask", {
+        return this.apiClient.request("/api/v1/collaborations", {
             method: "POST",
             body: { prompt, ...options }
         });

@@ -11,6 +11,15 @@ class AdminPage {
         this.statusElement = document.getElementById("usersStatus");
         this.tableContainer = document.getElementById("usersTableContainer");
         this.tableBody = document.getElementById("usersTableBody");
+        this.endpointStatusElement = document.getElementById(
+            "endpointStatsStatus"
+        );
+        this.endpointTableContainer = document.getElementById(
+            "endpointStatsTableContainer"
+        );
+        this.endpointTableBody = document.getElementById(
+            "endpointStatsTableBody"
+        );
     }
 
     async initialize() {
@@ -27,7 +36,10 @@ class AdminPage {
 
             this.emailElement.textContent = user.email;
             this.#initializeLogout();
-            await this.#loadUsers();
+            await Promise.all([
+                this.#loadUsers(),
+                this.#loadEndpointStatistics()
+            ]);
         } catch (error) {
             this.#handleError(error);
         }
@@ -59,13 +71,58 @@ class AdminPage {
         }
     }
 
+    async #loadEndpointStatistics() {
+        this.endpointStatusElement.textContent = this.services.localization.get(
+            "admin.loadingEndpointStats"
+        );
+
+        try {
+            const endpoints = await this.services.usageClient
+                .getEndpointStatistics();
+
+            if (endpoints.length === 0) {
+                this.endpointStatusElement.textContent =
+                    this.services.localization.get("admin.noEndpointStats");
+                return;
+            }
+
+            this.endpointStatusElement.textContent = "";
+            this.endpointTableContainer.hidden = false;
+
+            for (const endpoint of endpoints) {
+                const row = document.createElement("tr");
+                const methodCell = document.createElement("td");
+                const endpointCell = document.createElement("td");
+                const requestsCell = document.createElement("td");
+
+                methodCell.textContent = endpoint.method;
+                endpointCell.textContent = endpoint.endpoint;
+                requestsCell.textContent = this.#formatNumber(
+                    endpoint.totalRequests
+                );
+                row.append(methodCell, endpointCell, requestsCell);
+                this.endpointTableBody.appendChild(row);
+            }
+        } catch (error) {
+            if (error instanceof ApiError && error.status === 401) {
+                this.services.navigation.goToLogin("expired");
+                return;
+            }
+
+            this.endpointStatusElement.textContent =
+                this.services.localization.getError(error.code);
+        }
+    }
+
     #createUserRow(user) {
         const row = document.createElement("tr");
+        const idCell = document.createElement("td");
         const emailCell = document.createElement("td");
         const roleCell = document.createElement("td");
         const usageCell = document.createElement("td");
         const createdCell = document.createElement("td");
 
+        idCell.textContent = String(user.id);
         emailCell.textContent = user.email;
         roleCell.textContent = this.services.localization.language.roles[
             user.role
@@ -73,15 +130,15 @@ class AdminPage {
         usageCell.textContent = [
             `${this.#formatNumber(user.totalTokens)} tokens`,
             `${this.#formatNumber(user.apiRequests)} API requests`
-        ].join(" · ");
+        ].join(" \u00b7 ");
         usageCell.title = [
             `${this.#formatNumber(user.inputTokens)} input tokens`,
             `${this.#formatNumber(user.outputTokens)} output tokens`,
             `${this.#formatNumber(user.providerRequests)} provider requests`
-        ].join(" · ");
+        ].join(" \u00b7 ");
         createdCell.textContent = this.#formatDate(user.createdAt);
 
-        row.append(emailCell, roleCell, usageCell, createdCell);
+        row.append(idCell, emailCell, roleCell, usageCell, createdCell);
 
         return row;
     }

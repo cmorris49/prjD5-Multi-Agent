@@ -12,12 +12,15 @@
         <div>
             <h1 data-i18n="user.heading"></h1>
             <p id="userEmail" class="account-email"></p>
+            <p id="usageSummary" class="account-email"></p>
         </div>
 
         <button id="logoutButton" class="secondary-button" data-i18n="common.logout"></button>
     </header>
 
     <main class="page-container">
+        <p id="usageWarning" class="usage-warning" role="status" hidden></p>
+
         <section class="prompt-panel" aria-labelledby="promptHeading">
             <h2 id="promptHeading" data-i18n="user.promptHeading"></h2>
 
@@ -104,6 +107,40 @@
                     </div>
                 </div>
             </form>
+        </section>
+
+        <section class="saved-questions-panel" aria-labelledby="savedQuestionsHeading">
+            <h2 id="savedQuestionsHeading" data-i18n="user.savedQuestionsHeading"></h2>
+            <p data-i18n="user.savedQuestionsHint"></p>
+
+            <form id="savedQuestionForm" class="saved-question-form">
+                <div class="form-field">
+                    <label for="savedQuestionTitle" data-i18n="user.savedQuestionTitle"></label>
+                    <input id="savedQuestionTitle" maxlength="120" required>
+                </div>
+                <div class="form-field">
+                    <label for="savedQuestionPrompt" data-i18n="user.savedQuestionPrompt"></label>
+                    <textarea id="savedQuestionPrompt" maxlength="2000" required></textarea>
+                </div>
+                <div class="form-actions">
+                    <button id="saveQuestionButton" type="submit" data-i18n="user.saveQuestionButton"></button>
+                    <button id="cancelQuestionEdit" type="button" class="secondary-button" data-i18n="user.cancelQuestionEdit" hidden></button>
+                </div>
+            </form>
+
+            <p id="savedQuestionsStatus" class="form-message" role="status"></p>
+            <div id="savedQuestionsTableContainer" class="table-container" hidden>
+                <table>
+                    <thead>
+                        <tr>
+                            <th scope="col" data-i18n="user.savedQuestionTitleColumn"></th>
+                            <th scope="col" data-i18n="user.savedQuestionPromptColumn"></th>
+                            <th scope="col" data-i18n="user.savedQuestionActionsColumn"></th>
+                        </tr>
+                    </thead>
+                    <tbody id="savedQuestionsTableBody"></tbody>
+                </table>
+            </div>
         </section>
 
         <section class="results-section" aria-labelledby="resultsHeading">

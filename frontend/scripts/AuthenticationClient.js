@@ -5,33 +5,35 @@ export class AuthenticationClient {
     }
 
     async register(email, password) {
-        return this.apiClient.request("/api/auth/register", {
+        return this.apiClient.request("/api/v1/auth/register", {
             method: "POST",
             body: { email, password }
         });
     }
 
     async login(email, password) {
-        return this.apiClient.request("/api/auth/login", {
+        return this.apiClient.request("/api/v1/auth/login", {
             method: "POST",
             body: { email, password }
         });
     }
 
     async logout() {
-        return this.apiClient.request("/api/auth/logout", {
+        return this.apiClient.request("/api/v1/auth/logout", {
             method: "POST"
         });
     }
 
     async getCurrentUser() {
-        const data = await this.apiClient.request("/api/auth/me");
+        const data = await this.apiClient.request("/api/v1/users/me");
 
         return data.user;
     }
 
     async getUsers() {
-        const data = await this.apiClient.request("/api/admin/users");
+        const data = await this.apiClient.request(
+            "/api/v1/admin/users/usage"
+        );
 
         return data.users;
     }

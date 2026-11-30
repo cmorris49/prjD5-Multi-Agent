@@ -52,8 +52,16 @@ test("collaboration requests persist usage for the authenticated user", async ()
             }
         },
         {
-            async record(usage) {
+            async recordAndGetSummary(usage) {
                 records.push(usage);
+                return {
+                    totalRequests: 1,
+                    freeCallLimit: 20,
+                    freeCallsRemaining: 19,
+                    freeAllowanceExhausted: false,
+                    exceededFreeAllowance: false,
+                    warningCode: null
+                };
             }
         }
     );
@@ -68,7 +76,8 @@ test("collaboration requests persist usage for the authenticated user", async ()
     assert.equal(records.length, 1);
     assert.deepEqual(records[0], {
         userId: 42,
-        endpoint: "/api/collab/ask",
+        httpMethod: "POST",
+        endpoint: "/api/v1/collaborations",
         statusCode: 200,
         durationMs: records[0].durationMs,
         providerRequests: 1,
@@ -77,6 +86,7 @@ test("collaboration requests persist usage for the authenticated user", async ()
         totalTokens: 16
     });
     assert.ok(records[0].durationMs >= 0);
+    assert.equal(response.body.usage.totalRequests, 1);
 });
 
 test("user listing converts aggregate usage values to numbers", async () => {

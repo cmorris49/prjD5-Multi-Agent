@@ -5,7 +5,9 @@ import { CollaborationClient } from "./CollaborationClient.js";
 import { FormValidator } from "./FormValidator.js";
 import { LocalizationService } from "./LocalizationService.js";
 import { NavigationService } from "./NavigationService.js";
+import { QuestionClient } from "./QuestionClient.js";
 import { SessionService } from "./SessionService.js";
+import { UsageClient } from "./UsageClient.js";
 import { frontendConfig } from "./config.js";
 
 export class FrontendServices {
@@ -14,6 +16,8 @@ export class FrontendServices {
 
         this.authenticationClient = new AuthenticationClient(apiClient);
         this.collaborationClient = new CollaborationClient(apiClient);
+        this.questionClient = new QuestionClient(apiClient);
+        this.usageClient = new UsageClient(apiClient);
         this.localization = new LocalizationService(language);
         this.navigation = new NavigationService();
         this.validator = new FormValidator();

@@ -18,6 +18,24 @@
     </header>
 
     <main class="page-container">
+        <section aria-labelledby="endpointStatsHeading">
+            <h2 id="endpointStatsHeading" data-i18n="admin.endpointStatsHeading"></h2>
+            <p id="endpointStatsStatus" class="form-message" role="status" aria-live="polite"></p>
+
+            <div id="endpointStatsTableContainer" class="table-container" hidden>
+                <table>
+                    <thead>
+                        <tr>
+                            <th scope="col" data-i18n="admin.methodColumn"></th>
+                            <th scope="col" data-i18n="admin.endpointColumn"></th>
+                            <th scope="col" data-i18n="admin.totalRequestsColumn"></th>
+                        </tr>
+                    </thead>
+                    <tbody id="endpointStatsTableBody"></tbody>
+                </table>
+            </div>
+        </section>
+
         <section aria-labelledby="usersHeading">
             <h2 id="usersHeading" data-i18n="admin.usersHeading"></h2>
 
@@ -27,6 +45,7 @@
                 <table>
                     <thead>
                         <tr>
+                            <th scope="col" data-i18n="admin.userColumn"></th>
                             <th scope="col" data-i18n="admin.emailColumn"></th>
                             <th scope="col" data-i18n="admin.roleColumn"></th>
                             <th scope="col" data-i18n="admin.usageColumn"></th>

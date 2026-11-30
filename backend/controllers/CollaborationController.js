@@ -6,12 +6,12 @@ export class CollaborationController {
     constructor(
         authenticationGuard,
         collaborationService,
-        usageRepository,
+        usageService,
         maximumPromptLength = 2000
     ) {
         this.authenticationGuard = authenticationGuard;
         this.collaborationService = collaborationService;
-        this.usageRepository = usageRepository;
+        this.usageService = usageService;
         this.maximumPromptLength = maximumPromptLength;
     }
 
@@ -22,6 +22,8 @@ export class CollaborationController {
         return usageContext.run(async usage => {
             const startedAt = Date.now();
             let statusCode = 500;
+            let response;
+            let usageSummary = null;
 
             try {
                 const result = await this.collaborationService.ask(
@@ -32,25 +34,32 @@ export class CollaborationController {
                 statusCode = result.status === "failed" ? 502 : 200;
 
                 if (result.status === "failed") {
-                    return {
+                    response = {
                         status: statusCode,
                         body: {
                             error: "ALL_PROVIDERS_FAILED",
                             ...result
                         }
                     };
+                } else {
+                    response = {
+                        status: statusCode,
+                        body: result
+                    };
                 }
-
-                return {
-                    status: statusCode,
-                    body: result
-                };
+            } catch (error) {
+                statusCode = Number.isInteger(error?.status)
+                    ? error.status
+                    : 500;
+                throw error;
             } finally {
-                if (this.usageRepository) {
+                if (this.usageService) {
                     try {
-                        await this.usageRepository.record({
+                        usageSummary = await this.usageService
+                            .recordAndGetSummary({
                             userId: user.id,
-                            endpoint: "/api/collab/ask",
+                            httpMethod: "POST",
+                            endpoint: "/api/v1/collaborations",
                             statusCode,
                             durationMs: Date.now() - startedAt,
                             ...usage
@@ -63,6 +72,12 @@ export class CollaborationController {
                     }
                 }
             }
+
+            if (usageSummary) {
+                response.body.usage = usageSummary;
+            }
+
+            return response;
         });
     }
 
