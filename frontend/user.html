@@ -12,7 +12,6 @@
         <div>
             <h1 data-i18n="user.heading"></h1>
             <p id="userEmail" class="account-email"></p>
-            <p id="usageSummary" class="account-email"></p>
         </div>
 
         <button id="logoutButton" class="secondary-button" data-i18n="common.logout"></button>
@@ -109,11 +108,23 @@
             </form>
         </section>
 
+        <section class="results-section" aria-labelledby="resultsHeading">
+            <h2 id="resultsHeading" data-i18n="user.resultsHeading"></h2>
+            <p id="consensusResult" class="form-message" aria-live="polite"></p>
+            <section id="reviewerResult" class="reviewer-result" aria-labelledby="reviewerHeading" hidden>
+                <h3 id="reviewerHeading" data-i18n="user.reviewerHeading"></h3>
+                <p id="reviewerStatus"></p>
+                <p id="reviewerExplanation"></p>
+                <p data-i18n="user.reviewerDisclaimer"></p>
+            </section>
+            <div id="results" class="provider-results" aria-live="polite"></div>
+        </section>
+
         <section class="saved-questions-panel" aria-labelledby="savedQuestionsHeading">
             <h2 id="savedQuestionsHeading" data-i18n="user.savedQuestionsHeading"></h2>
             <p data-i18n="user.savedQuestionsHint"></p>
 
-            <form id="savedQuestionForm" class="saved-question-form">
+            <form id="savedQuestionForm" class="saved-question-form" hidden>
                 <div class="form-field">
                     <label for="savedQuestionTitle" data-i18n="user.savedQuestionTitle"></label>
                     <input id="savedQuestionTitle" maxlength="120" required>
@@ -123,7 +134,7 @@
                     <textarea id="savedQuestionPrompt" maxlength="2000" required></textarea>
                 </div>
                 <div class="form-actions">
-                    <button id="saveQuestionButton" type="submit" data-i18n="user.saveQuestionButton"></button>
+                    <button id="saveQuestionButton" type="submit" data-i18n="user.updateSavedQuestion"></button>
                     <button id="cancelQuestionEdit" type="button" class="secondary-button" data-i18n="user.cancelQuestionEdit" hidden></button>
                 </div>
             </form>
@@ -141,18 +152,6 @@
                     <tbody id="savedQuestionsTableBody"></tbody>
                 </table>
             </div>
-        </section>
-
-        <section class="results-section" aria-labelledby="resultsHeading">
-            <h2 id="resultsHeading" data-i18n="user.resultsHeading"></h2>
-            <p id="consensusResult" class="form-message" aria-live="polite"></p>
-            <section id="reviewerResult" class="reviewer-result" aria-labelledby="reviewerHeading" hidden>
-                <h3 id="reviewerHeading" data-i18n="user.reviewerHeading"></h3>
-                <p id="reviewerStatus"></p>
-                <p id="reviewerExplanation"></p>
-                <p data-i18n="user.reviewerDisclaimer"></p>
-            </section>
-            <div id="results" class="provider-results" aria-live="polite"></div>
         </section>
 
         <p id="pageMessage" class="form-message" role="status" aria-live="polite"></p>

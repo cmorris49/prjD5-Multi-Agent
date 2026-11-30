@@ -31,6 +31,7 @@ export class SavedQuestionController {
         this.statusElement = statusElement;
         this.onUsage = onUsage;
         this.editingId = null;
+        this.questions = [];
     }
 
     async initialize() {
@@ -47,7 +48,29 @@ export class SavedQuestionController {
         try {
             const data = await this.questionClient.list();
             this.onUsage?.(data.usage);
-            this.#renderQuestions(data.questions ?? []);
+            this.questions = data.questions ?? [];
+            this.#renderQuestions(this.questions);
+        } catch (error) {
+            this.#handleError(error);
+        }
+    }
+
+    async saveAskedQuestion(prompt) {
+        const normalizedPrompt = prompt.trim();
+
+        if (!normalizedPrompt) {
+            return;
+        }
+
+        try {
+            const data = await this.questionClient.create(
+                this.#createAutomaticTitle(normalizedPrompt),
+                normalizedPrompt
+            );
+
+            this.onUsage?.(data.usage);
+            this.#upsertQuestion(data.question);
+            this.#setStatus("user.questionAutomaticallySaved");
         } catch (error) {
             this.#handleError(error);
         }
@@ -55,6 +78,11 @@ export class SavedQuestionController {
 
     async #handleSubmit(event) {
         event.preventDefault();
+
+        if (this.editingId === null) {
+            return;
+        }
+
         const title = this.titleInput.value.trim();
         const prompt = this.promptInput.value.trim();
 
@@ -66,16 +94,14 @@ export class SavedQuestionController {
         this.submitButton.disabled = true;
 
         try {
-            const data = this.editingId === null
-                ? await this.questionClient.create(title, prompt)
-                : await this.questionClient.update(this.editingId, {
-                    title,
-                    prompt
-                });
+            const data = await this.questionClient.update(this.editingId, {
+                title,
+                prompt
+            });
 
             this.onUsage?.(data.usage);
+            this.#upsertQuestion(data.question);
             this.#resetForm();
-            await this.#loadQuestions();
             this.#setStatus("user.savedQuestionSaved");
         } catch (error) {
             this.#handleError(error);
@@ -153,6 +179,7 @@ export class SavedQuestionController {
             this.submitButton.textContent = this.localization.get(
                 "user.updateSavedQuestion"
             );
+            this.form.hidden = false;
             this.cancelButton.hidden = false;
             this.titleInput.focus();
         } catch (error) {
@@ -173,7 +200,10 @@ export class SavedQuestionController {
                 this.#resetForm();
             }
 
-            await this.#loadQuestions();
+            this.questions = this.questions.filter(question =>
+                question.id !== id
+            );
+            this.#renderQuestions(this.questions);
             this.#setStatus("user.savedQuestionDeleted");
         } catch (error) {
             this.#handleError(error);
@@ -184,9 +214,30 @@ export class SavedQuestionController {
         this.editingId = null;
         this.form.reset();
         this.submitButton.textContent = this.localization.get(
-            "user.saveQuestionButton"
+            "user.updateSavedQuestion"
         );
+        this.form.hidden = true;
         this.cancelButton.hidden = true;
+    }
+
+    #createAutomaticTitle(prompt) {
+        const title = prompt.replace(/\s+/g, " ");
+
+        return title.length <= 120
+            ? title
+            : `${title.slice(0, 117)}...`;
+    }
+
+    #upsertQuestion(question) {
+        if (!question) {
+            return;
+        }
+
+        this.questions = [
+            question,
+            ...this.questions.filter(existing => existing.id !== question.id)
+        ];
+        this.#renderQuestions(this.questions);
     }
 
     #setStatus(key) {

@@ -9,7 +9,6 @@ class UserPage {
     constructor(services) {
         this.services = services;
         this.emailElement = document.getElementById("userEmail");
-        this.usageElement = document.getElementById("usageSummary");
         this.usageWarningElement = document.getElementById("usageWarning");
         this.messageElement = document.getElementById("pageMessage");
     }
@@ -26,8 +25,8 @@ class UserPage {
 
             this.emailElement.textContent = user.email;
             this.#initializeLogout();
-            this.#initializeProviderInterface();
-            await this.#initializeSavedQuestions();
+            const savedQuestions = await this.#initializeSavedQuestions();
+            this.#initializeProviderInterface(savedQuestions);
             this.#renderUsage(
                 await this.services.usageClient.getCurrentUserUsage()
             );
@@ -49,7 +48,7 @@ class UserPage {
         logoutController.initialize();
     }
 
-    #initializeProviderInterface() {
+    #initializeProviderInterface(savedQuestions) {
         const providerInterface = new ProviderInterface({
             collaborationClient: this.services.collaborationClient,
             localization: this.services.localization,
@@ -67,6 +66,8 @@ class UserPage {
             reviewerStatus: document.getElementById("reviewerStatus"),
             reviewerExplanation: document.getElementById("reviewerExplanation"),
             onUsage: usage => this.#renderUsage(usage),
+            onQuestionAsked: prompt =>
+                savedQuestions.saveAskedQuestion(prompt),
             messageElement: this.messageElement
         });
 
@@ -91,6 +92,7 @@ class UserPage {
         });
 
         await controller.initialize();
+        return controller;
     }
 
     #renderUsage(usage) {
@@ -98,11 +100,6 @@ class UserPage {
             return;
         }
 
-        this.usageElement.textContent = this.services.localization
-            .get("user.usageSummary")
-            .replace("{used}", String(usage.totalRequests))
-            .replace("{limit}", String(usage.freeCallLimit))
-            .replace("{remaining}", String(usage.freeCallsRemaining));
         this.usageWarningElement.textContent = usage.freeAllowanceExhausted
             ? this.services.localization.get("user.freeAllowanceWarning")
             : "";

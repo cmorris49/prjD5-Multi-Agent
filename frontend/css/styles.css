@@ -182,6 +182,10 @@ button:disabled {
     align-items: end;
 }
 
+.saved-question-form[hidden] {
+    display: none;
+}
+
 .saved-question-form .form-field {
     margin-bottom: 0;
 }
@@ -747,6 +751,17 @@ button:disabled {
     overflow-x: auto;
     border: 1px solid #d7dde7;
     background: #ffffff;
+}
+
+#savedQuestionsTableContainer {
+    max-height: 24rem;
+    overflow: auto;
+}
+
+#savedQuestionsTableContainer thead {
+    position: sticky;
+    top: 0;
+    z-index: 1;
 }
 
 table {
